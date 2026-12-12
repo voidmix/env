@@ -1,0 +1,88 @@
+{
+  "name": "@voidmix/env",
+  "version": "0.1.0",
+  "description": "Type-safe, composable environment variables with Zod, Standard Schema and browser access guards.",
+  "license": "Apache-2.0",
+  "author": "Zack (https://github.com/loyep)",
+  "homepage": "https://github.com/voidmix/env#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/voidmix/env.git"
+  },
+  "bugs": {
+    "url": "https://github.com/voidmix/env/issues"
+  },
+  "keywords": [
+    "voidmix",
+    "env",
+    "typescript",
+    "zod",
+    "standard-schema",
+    "valibot",
+    "vite",
+    "validation",
+    "environment-variables"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    },
+    "./presets": {
+      "types": "./dist/presets.d.ts",
+      "import": "./dist/presets.js"
+    },
+    "./standard": {
+      "types": "./dist/standard.d.ts",
+      "import": "./dist/standard.js"
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "bun run typecheck && bun run test && bun run build && node tests/package.mjs",
+    "prepack": "bun run build",
+    "release": "node scripts/release.mjs"
+  },
+  "peerDependencies": {
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "prettier": "^3.6.0",
+    "tsdown": "0.23.8",
+    "typescript": "7.0.2",
+    "valibot": "1.6.0",
+    "vite": "8.4.2",
+    "vitest": "5.0.3",
+    "zod": "4.6.7"
+  }
+}
