@@ -1,0 +1,91 @@
+tsconfig.json
+  s_8ddbbd5537f776::t_eb0c8cf34c95b9 1-12
+tests/browser.test.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 1-8,10-28,31-32,34,38-58,60-62,64-80,82-93,95,99-102,104-111
+  s_8ddbbd5537f776::t_656d6028432d03 9,29-30,33,35-37,59,63,81,94,96-98,103
+  s_8ddbbd5537f776::t_122695726317bd 112
+tests/package.mjs
+  s_8ddbbd5537f776::t_7dbfc044b97749 1-5,8-43,50-51,64-77,79-81
+  s_8ddbbd5537f776::t_6acd861211a3fc 6-7,44-49,52-63,78
+.github/workflows/ci.yml
+  s_8ddbbd5537f776::t_0291bc5258ffa9 1-24
+scripts/release-info.mjs
+  s_8ddbbd5537f776::t_7dbfc044b97749 6,11-23
+  s_8ddbbd5537f776::t_804492de4deb02 1-5,7-10,24-26
+tests/standard.test.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 1,3-12,14-31,33-50,52-65
+  s_8ddbbd5537f776::t_656d6028432d03 2,13,32,51,66
+src/helpers.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 2-47
+  s_8ddbbd5537f776::t_2f6b393beb9547 1
+package.json
+  s_8ddbbd5537f776::t_eb0c8cf34c95b9 1-7,88
+  s_8ddbbd5537f776::t_7dbfc044b97749 15-25,28-33
+  s_8ddbbd5537f776::t_122695726317bd 8-14,26-27,34-87
+src/presets.ts
+  s_8ddbbd5537f776::t_2f6b393beb9547 1,4-5,18
+  s_8ddbbd5537f776::t_7dbfc044b97749 2-3,6-17
+tests/features.test.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 1-28,30-40,42-52,54-73,75-81,83-91,93-105
+  s_8ddbbd5537f776::t_656d6028432d03 29,41,53,74,82,92,106
+scripts/check-publish.mjs
+  s_8ddbbd5537f776::t_7dbfc044b97749 7-28
+  s_8ddbbd5537f776::t_6940e0017412ba 1-6
+tests/core.test.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 3-9,26-37,41-47,86-89,106-109,112-114,134-140,175-179,214-218,240-253
+  s_8ddbbd5537f776::t_33d6b1b58e4dc0 1-2,10-25,38-40,48-85,90-105,110-111,115-133,141-174,180-213,219-239,254-255
+src/types.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 10-97
+  s_8ddbbd5537f776::t_9452cb35a19d9e 1-9
+src/standard.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 2-4,6-11,13-30,32-34,36-47,49-51,56-70,72,76-80,82-83,85-88,90-93
+  s_8ddbbd5537f776::t_33d6b1b58e4dc0 1,5,12,31,35,48,52-55,71,73-75,81,84,89,94
+tests/vite.mjs
+  s_8ddbbd5537f776::t_7dbfc044b97749 4-5,8-15,23-35,37-42
+  s_8ddbbd5537f776::t_122695726317bd 1-3,6-7,16-22,36,43-44
+src/index.ts
+  s_8ddbbd5537f776::t_2f6b393beb9547 1,15-20,24,34,36,40,76-86,91-98,103-109,114
+  s_8ddbbd5537f776::t_7dbfc044b97749 2-14,21-23,25-33,35,37-39,41-75,87-90,99-102,110-113
+CHANGELOG.md
+  s_8ddbbd5537f776::t_7dbfc044b97749 3-13
+  s_8ddbbd5537f776::t_b829847c4b11ac 1-2,14-42
+.gitignore
+  s_8ddbbd5537f776::t_eb0c8cf34c95b9 1-7
+src/core.ts
+  s_8ddbbd5537f776::t_122695726317bd 39,76,84,110,129
+  s_8ddbbd5537f776::t_2f6b393beb9547 1-21,38,41-42,47-48,53-56,59,61-63,65-67,69-70,79-80,82,86-87,89,103,108-109,120,128,133,136-137,139-140,159
+  s_8ddbbd5537f776::t_7dbfc044b97749 22-37,40,43-46,49-52,57-58,60,64,68,71-75,77-78,81,83,85,88,90-102,104-107,111-119,121-127,130-132,134-135,138,141-158
+README.md
+  s_8ddbbd5537f776::t_7dbfc044b97749 1-164
+scripts/release.mjs
+  s_8ddbbd5537f776::t_7dbfc044b97749 14-99
+  s_8ddbbd5537f776::t_47a9dfab4eb7ad 1-13,100-102
+src/runtime.ts
+  s_8ddbbd5537f776::t_7dbfc044b97749 8-10
+  s_8ddbbd5537f776::t_f27676b0a48312 1-7,11-12
+tsdown.config.ts
+  s_8ddbbd5537f776::t_eb0c8cf34c95b9 1-2,9-15
+  s_8ddbbd5537f776::t_7dbfc044b97749 3-8
+.github/workflows/publish.yml
+  s_8ddbbd5537f776::t_08f93b579da520 1-97
+LICENSE
+  s_8ddbbd5537f776::t_6f88bb72976f52 1-201
+bun.lock
+  s_8ddbbd5537f776::t_aae10c4f7ce2ab 1-289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.24",
+  "base_commit_sha": "33779f5ee82e893dc787d62ff96ce72b6823ea4b",
+  "prompts": {},
+  "sessions": {
+    "s_8ddbbd5537f776": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2695a-e893-7e32-920b-c1a85a9df2b4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "heixing <heixing@xiaohongshu.com>"
+    }
+  }
+}
