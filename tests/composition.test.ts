@@ -9,6 +9,32 @@ import {
   type Preset,
 } from "../src/index.js";
 
+it("reads each package lazily and validates only its own environment", () => {
+  const databaseEnv = definePreset({ server: { VM_DATABASE_URL: z.url() } });
+  const database = () => createEnv(databaseEnv);
+  const apiEnv = definePreset({
+    extends: [databaseEnv],
+    server: { VM_PORT: z.coerce.number() },
+  });
+  const envs = () => createEnv(apiEnv);
+
+  try {
+    vi.stubEnv("VM_DATABASE_URL", "postgres://localhost/example");
+    vi.stubEnv("VM_PORT", undefined);
+    expect(Object.keys(database())).toEqual(["VM_DATABASE_URL"]);
+    expect(envs).toThrow("VM_PORT");
+    vi.stubEnv("VM_PORT", "3001");
+    const first = envs();
+    expectTypeOf(first.VM_PORT).toEqualTypeOf<number>();
+    expect(first.VM_DATABASE_URL).toBe(database().VM_DATABASE_URL);
+    vi.stubEnv("VM_PORT", "3002");
+    expect(envs().VM_PORT).toBe(3002);
+    expect(first.VM_PORT).toBe(3001);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("exposes nested schemas directly without running defaults or validators", () => {
   const fallback = vi.fn(() => "3001");
   const database = definePreset({

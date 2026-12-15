@@ -1,5 +1,10 @@
 # @voidmix/env
 
+## 0.1.2
+
+- Fix TypeScript declaration generation for exported readers such as `export const envs = () => createEnv(apiEnv)` when the preset uses `extends`. The generated types preserve the validated fields without exposing private preset metadata.
+- Share preset composition across the Zod and Standard Schema entries. Document how each package can export its preset and read validated values on demand.
+
 ## 0.1.1
 
 - Read inherited schemas directly from `preset.server`, `preset.client` and `preset.shared` with Zod or Standard Schema. Later declarations replace both the schema and its scope.

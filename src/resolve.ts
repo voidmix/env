@@ -63,10 +63,10 @@ export type ResolveFields<
 export type ComposedPreset<P> = Omit<P, EnvScope | "extends"> & {
   readonly extends: Parents<Declared<P>> & Source<Declared<P>>;
 } & Source<Declared<P>> & {
-    readonly [S in EnvScope]: Select<Entries<[P]>, S>;
+    readonly [S in EnvScope]: ResolveFields<[P], S>;
   };
-export type Composed<P> = P extends {
-  extends: readonly [unknown, ...unknown[]];
-}
+export type DefinePreset<Base> = <const P extends Base>(
+  preset: P,
+) => P extends { extends: readonly [unknown, ...unknown[]] }
   ? ComposedPreset<P>
   : P;

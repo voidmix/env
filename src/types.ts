@@ -1,4 +1,5 @@
 import type z from "zod";
+import type { Settings } from "./core.js";
 import type { ResolveFields } from "./resolve.js";
 
 export type ResolvePreset<Value> = Extract<
@@ -47,19 +48,23 @@ type FullSchemaShape<
   Server extends ServerFormat,
   Client extends ClientFormat,
   Extends extends ExtendsFormat,
-> = Extract<
-  ResolveFields<
-    [{ extends: Extends; shared: Shared; server: Server; client: Client }]
-  >,
-  z.ZodRawShape
->;
+> = ResolvePreset<{
+  extends: Extends;
+  shared: Shared;
+  server: Server;
+  client: Client;
+}>;
 
+// Materialize the object shape in emitted declarations, keeping preset metadata private.
 export type FinalSchema<
   Shared extends SharedFormat,
   Server extends ServerFormat,
   Client extends ClientFormat,
   Extends extends ExtendsFormat,
-> = z.ZodObject<FullSchemaShape<Shared, Server, Client, Extends>>;
+> = Extract<
+  z.ZodObject<FullSchemaShape<Shared, Server, Client, Extends>>,
+  Schema
+>;
 
 export type EnvOptions<
   Prefix extends PrefixFormat = PrefixFormat,
@@ -68,17 +73,14 @@ export type EnvOptions<
   Client extends ClientFormat = ClientFormat,
   Extends extends ExtendsFormat = ExtendsFormat,
   Final extends Schema = Schema,
-> = Preset<Prefix, Shared, Server, Client, Extends> & {
-  runtimeEnv?: Record<string, string | boolean | number | undefined>;
-  skip?: boolean;
-  isServer?: boolean;
-  onError?: (issues: readonly z.core.$ZodIssue[]) => never;
-  onInvalidAccess?: (variable: string) => never;
-  transform?: (
-    shape: FullSchemaShape<Shared, Server, Client, Extends>,
-    isServer: boolean,
-  ) => Final;
-};
+> = Preset<Prefix, Shared, Server, Client, Extends> &
+  Settings & {
+    onError?: (issues: readonly z.core.$ZodIssue[]) => never;
+    transform?: (
+      shape: FullSchemaShape<Shared, Server, Client, Extends>,
+      isServer: boolean,
+    ) => Final;
+  };
 
 export type DefineEnv<Final extends Schema = Schema> = Readonly<
   z.output<Final> & { _schema: Final }

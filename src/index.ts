@@ -1,4 +1,4 @@
-import type { Composed } from "./resolve.js";
+import type { DefinePreset } from "./resolve.js";
 import z from "zod";
 import { prepare, invalid, compose } from "./core.js";
 import type {
@@ -20,8 +20,24 @@ export { env } from "./helpers.js";
 export type * from "./types.js";
 
 export type { ComposedPreset } from "./resolve.js";
-export function definePreset<const P extends Preset>(preset: P): Composed<P> {
-  return compose(preset) as Composed<P>;
+export const definePreset: DefinePreset<Preset> = compose;
+
+// Custom messages can contain secrets. Only report schema metadata by default.
+function reason(issue: z.core.$ZodIssue, missing: boolean) {
+  switch (issue.code) {
+    case "invalid_type":
+      return missing ? "Required" : `Expected ${issue.expected}`;
+    case "invalid_format":
+      return `Invalid ${issue.format}`;
+    case "too_small":
+      return `Expected ${issue.inclusive ? "at least" : "more than"} ${issue.minimum}`;
+    case "too_big":
+      return `Expected ${issue.inclusive ? "at most" : "less than"} ${issue.maximum}`;
+    case "invalid_value":
+      return "Invalid choice";
+    default:
+      return "Invalid value";
+  }
 }
 
 function validate(options: EnvOptions, mergeHost: boolean) {
@@ -31,7 +47,7 @@ function validate(options: EnvOptions, mergeHost: boolean) {
   if (options.skip) {
     const raw: Record<string, unknown> = input;
     for (const [key, field] of Object.entries(fields)) {
-      if (input[key] === undefined && field instanceof z.ZodDefault)
+      if (raw[key] === undefined && field instanceof z.ZodDefault)
         raw[key] = field.def.defaultValue;
     }
     return expose(raw, schema);
@@ -39,7 +55,6 @@ function validate(options: EnvOptions, mergeHost: boolean) {
   const result = schema.safeParse(input);
   if (result.success) return expose(result.data, schema);
   if (options.onError) return options.onError(result.error.issues);
-  // Validator messages can contain input values. Only print known keys and safe metadata.
   const problems = new Map<string, string>();
   for (const issue of result.error.issues) {
     const path = issue.path[0];
@@ -47,34 +62,9 @@ function validate(options: EnvOptions, mergeHost: boolean) {
       typeof path === "string" && Object.hasOwn(fields, path)
         ? path
         : "(environment)";
-    let reason: string;
-    if (
-      issue.code === "invalid_type" &&
-      Object.hasOwn(input, key) &&
-      input[key] === undefined
-    )
-      reason = "Required";
-    else
-      switch (issue.code) {
-        case "invalid_type":
-          reason = `Expected ${issue.expected}`;
-          break;
-        case "invalid_format":
-          reason = `Invalid ${issue.format}`;
-          break;
-        case "too_small":
-          reason = `Expected ${issue.inclusive ? "at least" : "more than"} ${issue.minimum}`;
-          break;
-        case "too_big":
-          reason = `Expected ${issue.inclusive ? "at most" : "less than"} ${issue.maximum}`;
-          break;
-        case "invalid_value":
-          reason = "Invalid choice";
-          break;
-        default:
-          reason = "Invalid value";
-      }
-    if (!problems.has(key)) problems.set(key, reason);
+    if (problems.has(key)) continue;
+    const missing = Object.hasOwn(input, key) && input[key] === undefined;
+    problems.set(key, reason(issue, missing));
   }
   return invalid(problems);
 }

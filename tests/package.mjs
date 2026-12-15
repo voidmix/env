@@ -74,6 +74,10 @@ try {
       const layer0 = base;
       ${chain}
       export const app = layer64;
+      export const envs = () => createEnv(app);
+      const output: ReturnType<typeof envs>["${field}"] = 1;
+      // @ts-expect-error Exported readers preserve transformed field types.
+      const invalid: ReturnType<typeof envs>["${field}"] = "1";
       if (!Object.keys(app.${scope}).includes("${field}")) throw Error("Missing inherited key");
       const inherited: InferEnv<typeof app>["${field}"] = 1;
       // @ts-expect-error Only declared keys are available.

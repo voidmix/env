@@ -5,21 +5,15 @@ import {
   prepare,
   compose,
   type Settings,
+  type Tree,
   type ViteOptions,
 } from "./core.js";
-import type { Composed, ResolveFields } from "./resolve.js";
+import type { DefinePreset, ResolveFields } from "./resolve.js";
 
 export { EnvError };
 
 type Shape = Readonly<Record<string, Standard>>;
-export interface Preset {
-  id?: string;
-  extends?: readonly Preset[];
-  clientPrefix?: string;
-  shared?: Shape;
-  server?: Shape;
-  client?: Shape;
-}
+export interface Preset extends Tree<Shape> {}
 type Options = Preset &
   Settings & {
     onError?: (issues: readonly Standard.Issue[]) => never;
@@ -32,9 +26,7 @@ export type InferEnv<T> = {
 };
 
 export type { ComposedPreset } from "./resolve.js";
-export function definePreset<const P extends Preset>(preset: P): Composed<P> {
-  return compose(preset) as Composed<P>;
-}
+export const definePreset: DefinePreset<Preset> = compose;
 
 function validate(options: Options, merge: boolean, asyncMode: boolean) {
   const { input, shape, expose } = prepare(options, merge);
@@ -43,11 +35,14 @@ function validate(options: Options, merge: boolean, asyncMode: boolean) {
   const issues: Standard.Issue[] = [];
   const errors = new Map<string, string>();
   function collect(key: string, result: Standard.Result<unknown>) {
-    if (result.issues) {
-      errors.set(key, input[key] === undefined ? "Required" : "Invalid value");
+    if (!result.issues) {
+      values[key] = result.value;
+      return;
+    }
+    errors.set(key, input[key] === undefined ? "Required" : "Invalid value");
+    if (options.onError)
       for (const issue of result.issues)
         issues.push({ ...issue, path: [key, ...(issue.path ?? [])] });
-    } else values[key] = result.value;
   }
   function finish() {
     if (errors.size) {

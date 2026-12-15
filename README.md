@@ -11,38 +11,72 @@ Compose environment schemas across packages. Validate once at startup and use ty
 npm install @voidmix/env zod@^4
 ```
 
-```ts
-import { createEnv, definePreset, env, z } from "@voidmix/env";
-import { runtime } from "@voidmix/env/presets";
+Each package exports a schema named `xxxEnv` and a zero-argument reader named `envs`. Importing the module only declares the schema. Call `envs()` in code that needs the package's validated values.
 
-const database = definePreset({
-  id: "database",
+```ts
+// database.ts
+import { createEnv, definePreset, z } from "@voidmix/env";
+
+export const databaseEnv = definePreset({
   server: { DATABASE_URL: z.url() },
 });
 
-export const config = createEnv({
-  extends: [runtime, database],
-  server: {
-    PORT: env.port(3000),
-    DEBUG: env.boolean(false),
-    TIMEOUT: env.duration("30s"),
-  },
-  client: { VITE_API_ORIGIN: env.url() },
-  runtimeEnv: {
-    DATABASE_URL: "postgres://localhost/example",
-    VITE_API_ORIGIN: "https://example.org",
-    DEBUG: "false",
-    PORT: "8080",
-  },
-});
-
-config.PORT; // 8080
-config.DEBUG; // false
-config.TIMEOUT; // 30000
-config.NODE_ENV; // "development" | "production" | "test"
+export const envs = () => createEnv(databaseEnv);
 ```
 
-The example supplies sample values for a server. In an application, load secrets on the server and keep them out of client source. The package does not load files. Use your runtime or deployment platform to populate the environment.
+```ts
+// email.ts
+import { createEnv, definePreset, z } from "@voidmix/env";
+
+export const emailEnv = definePreset({
+  server: { SMTP_FROM: z.email().optional() },
+});
+
+export const envs = () => createEnv(emailEnv);
+```
+
+```ts
+// social.ts
+import { createEnv, definePreset, z } from "@voidmix/env";
+
+export const socialEnv = definePreset({
+  server: { GITHUB_CLIENT_ID: z.string().optional() },
+});
+
+export const envs = () => createEnv(socialEnv);
+```
+
+In the application, import the named presets and pass them to `extends`. The API can then validate all of its fields in one call.
+
+```ts
+// env.ts
+import { createEnv, definePreset, z } from "@voidmix/env";
+import { databaseEnv } from "./database.js";
+import { emailEnv } from "./email.js";
+import { socialEnv } from "./social.js";
+
+export const apiEnv = definePreset({
+  extends: [databaseEnv, emailEnv, socialEnv],
+  server: { BETTER_AUTH_SECRET: z.string().min(32) },
+});
+
+export const envs = () => createEnv(apiEnv);
+```
+
+Set `DATABASE_URL` and `BETTER_AUTH_SECRET` in the server environment before calling `envs()`. Your runtime or deployment platform loads the values. Each call reads the current environment, so keep the result if you want one snapshot for the lifetime of the server.
+
+```ts
+// main.ts
+import { envs } from "./env.js";
+
+const config = envs();
+config.DATABASE_URL; // string
+config.SMTP_FROM; // string | undefined
+config.GITHUB_CLIENT_ID; // string | undefined
+config.BETTER_AUTH_SECRET; // string
+```
+
+A database migration can import `envs` from `./database.js` instead. It only needs `DATABASE_URL`.
 
 ## Sources and scopes
 
@@ -82,16 +116,18 @@ Server mode is detected when `window` is absent or Vite sets `SSR` to true. Set 
 `definePreset` preserves literal keys and nested tuples without a type assertion. Each preset may declare an `id` for diagnostics. Presets are visited depth-first, left to right. A later declaration replaces both the schema and the scope. Within one preset the order is shared, server, client. Cycles throw. Public prefixes are inherited unless a preset declares its own nonempty prefix.
 
 ```ts
-import { definePreset, env, z, type InferEnv } from "@voidmix/env";
+import { createEnv, definePreset, env, z, type InferEnv } from "@voidmix/env";
 import { runtime, vercel } from "@voidmix/env/presets";
 
-const base = definePreset({ server: { PORT: z.string() } });
-const service = definePreset({
-  extends: [runtime, vercel, base],
+const baseEnv = definePreset({ server: { PORT: z.string() } });
+export const serviceEnv = definePreset({
+  extends: [runtime, vercel, baseEnv],
   server: { PORT: env.port(8080) },
 });
 
-type Service = InferEnv<typeof service>; // Service["PORT"] is number
+export const envs = () => createEnv(serviceEnv);
+
+type Service = InferEnv<typeof serviceEnv>; // Service["PORT"] is number
 ```
 
 The `runtime` preset declares shared `NODE_ENV` with a development default. The original `runtimeEnv` export from `@voidmix/env/runtime` is the same preset. The `vercel` preset declares optional server fields for the deployment flag, environment, target environment, hostnames, region, Git SHA and ref. Vercel hostnames do not require a URL scheme.
@@ -101,27 +137,23 @@ The `runtime` preset declares shared `NODE_ENV` with a development default. The 
 A composed preset exposes the final schemas on `server`, `client` and `shared`. Each key appears in its winning scope, including optional keys. Reading the schemas does not load values or run validators and defaults.
 
 ```ts
-import { defineEnv, definePreset, z } from "@voidmix/env";
+// vite.config.ts
+import { defineEnv } from "@voidmix/env";
 import { loadEnv } from "vite";
+import { apiEnv } from "./env.js";
 
-const database = definePreset({ server: { DATABASE_URL: z.url() } });
-const backend = definePreset({
-  extends: [database],
-  server: { TOKEN: z.string() },
-});
-const api = definePreset({
-  extends: [backend],
-  server: { REGION: z.string().optional() },
-});
+const keys = Object.keys(apiEnv.server);
+// ["DATABASE_URL", "SMTP_FROM", "GITHUB_CLIENT_ID", "BETTER_AUTH_SECRET"]
 
-const keys = Object.keys(api.server);
-// ["DATABASE_URL", "TOKEN", "REGION"]
-const loaded = loadEnv("development", process.cwd(), keys);
-// Vite matches prefixes. Keep only exact names from the preset.
-const runtimeEnv = Object.fromEntries(keys.map((key) => [key, loaded[key]]));
-const envs = () => defineEnv({ ...api, runtimeEnv });
-const config = envs();
+export function loadServerEnv(mode: string, envDir: string) {
+  const loaded = loadEnv(mode, envDir, keys);
+  // Vite matches prefixes. Keep only exact names from the preset.
+  const runtimeEnv = Object.fromEntries(keys.map((key) => [key, loaded[key]]));
+  return defineEnv({ ...apiEnv, runtimeEnv });
+}
 ```
+
+The application still calls `envs()`. This configuration helper uses `defineEnv` with an explicit input so validation only sees the selected values.
 
 Vite exposes `VITE_` variables to browser code by default. The third argument to `loadEnv` selects prefixes for the configuration process only. Keep this example in server-side configuration. A server schema cannot hide a value that Vite already exposed to the browser.
 
@@ -174,12 +206,11 @@ npm install @voidmix/env valibot
 import { createEnv, definePreset } from "@voidmix/env/standard";
 import * as v from "valibot";
 
-const api = definePreset({
+export const apiEnv = definePreset({
   server: { PORT: v.pipe(v.string(), v.digits(), v.transform(Number)) },
 });
 
-const config = createEnv({ extends: [api], runtimeEnv: { PORT: "8080" } });
-config.PORT; // number
+export const envs = () => createEnv(apiEnv);
 ```
 
 This entry exports `createEnv`, `defineEnv`, `definePreset`, `EnvError`, `Preset`, and `InferEnv`. Use `createEnvAsync` or `defineEnvAsync` with asynchronous validators. Fields are validated independently. The same composition, sources, access rules and callbacks apply. Skipping validation returns raw values. Object-level `transform` and `_schema` belong to the Zod entry.
@@ -189,6 +220,8 @@ This entry exports `createEnv`, `defineEnv`, `definePreset`, `EnvError`, `Preset
 Install Zod 4 explicitly for the root, runtime and presets entries. Invalid prefixes now fail during setup. Check nested client keys and custom prefixes. Default handling follows Zod 4 and results are shallowly frozen. See the [changelog](./CHANGELOG.md).
 
 ## Development
+
+When changing the public API or recommended usage, update this README in the same change and run the affected examples before publishing.
 
 Run `bun install --frozen-lockfile` and `bun run check` to typecheck, test, build and verify installed tarballs with Node, Bun and a Vite production bundle. Preview a release with `bun run release patch --dry-run`. From a clean main branch, `bun run release patch` pushes the commit and tag. GitHub Actions verifies the tagged build and publishes through npm trusted publishing using `publish.yml` and the `npm` environment.
 

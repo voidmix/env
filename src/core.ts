@@ -1,14 +1,14 @@
-import type { EnvScope } from "./resolve.js";
+import type { DefinePreset, EnvScope } from "./resolve.js";
 
 export type Values = Record<string, string | boolean | number | undefined>;
 type Shape = Readonly<Record<string, unknown>>;
-export interface Tree {
+export interface Tree<Fields = Shape> {
   id?: string;
-  extends?: readonly Tree[];
+  extends?: readonly Tree<Fields>[];
   clientPrefix?: string;
-  shared?: Shape;
-  server?: Shape;
-  client?: Shape;
+  shared?: Fields;
+  server?: Fields;
+  client?: Fields;
 }
 export interface Settings {
   runtimeEnv?: Values;
@@ -53,50 +53,42 @@ function declarations(preset: Tree, scope: EnvScope) {
     : fields;
 }
 
+function clientPrefixes({ clientPrefix }: Tree, inherited?: readonly string[]) {
+  if (inherited && clientPrefix === "")
+    throw new EnvError("A preset cannot disable the inherited client prefix.");
+  return clientPrefix ? [clientPrefix] : inherited;
+}
+
 function compile(root: Tree, rootPrefixes?: readonly string[]) {
   const fields = new Map<string, Field>();
-  const active = new Set<Tree>();
-  const stack: {
-    preset: Tree;
-    parents: readonly Tree[];
-    prefixes: readonly string[] | undefined;
-    next: number;
-  }[] = [];
-  function enter(preset: Tree, inherited?: readonly string[]) {
-    if (active.has(preset))
-      throw new EnvError(
-        `Circular environment preset detected at "${preset.id ?? "anonymous"}".`,
-      );
-    const prefix =
-      preset === root && rootPrefixes ? undefined : preset.clientPrefix;
-    if (inherited && prefix === "")
-      throw new EnvError(
-        "A preset cannot disable the inherited client prefix.",
-      );
-    active.add(preset);
-    stack.push({
-      preset,
-      parents: preset.extends ?? [],
-      prefixes: prefix ? [prefix] : inherited,
-      next: 0,
-    });
-  }
+  const active = new Set([root]);
+  const stack = [{ preset: root, prefixes: rootPrefixes, next: 0 }];
 
-  // Track the active path only. The same preset in a later branch can override a sibling.
-  enter(root, rootPrefixes);
+  // Walk parents left to right, then apply local overrides. Only the active path can cycle.
   while (stack.length) {
     const frame = stack[stack.length - 1];
-    const { preset, parents, prefixes } = frame;
-    if (frame.next < parents.length) {
-      enter(parents[frame.next++], prefixes);
+    const { preset, prefixes } = frame;
+    const parents = preset.extends;
+    if (parents && frame.next < parents.length) {
+      const parent = parents[frame.next++];
+      if (active.has(parent))
+        throw new EnvError(
+          `Circular environment preset detected at "${parent.id ?? "anonymous"}".`,
+        );
+      active.add(parent);
+      stack.push({
+        preset: parent,
+        prefixes: clientPrefixes(parent, prefixes),
+        next: 0,
+      });
       continue;
     }
     stack.pop();
     active.delete(preset);
     for (const scope of scopes) {
-      for (const [key, schema] of Object.entries(
-        declarations(preset, scope) ?? {},
-      )) {
+      const group = declarations(preset, scope);
+      if (!group) continue;
+      for (const [key, schema] of Object.entries(group)) {
         if (reserved.has(key))
           throw new EnvError(`Reserved environment key: ${key}`);
         // Resolve scope and schema together before dropping server-only fields.
@@ -107,14 +99,17 @@ function compile(root: Tree, rootPrefixes?: readonly string[]) {
   return fields;
 }
 
-export function compose(preset: Tree) {
+export const compose: DefinePreset<Tree> = function definePreset(preset) {
   if (!preset.extends?.length) return preset;
   const groups: Record<EnvScope, Record<string, unknown>> = {
     shared: {},
     server: {},
     client: {},
   };
-  for (const [key, { scope, schema }] of compile(preset)) {
+  for (const [key, { scope, schema }] of compile(
+    preset,
+    clientPrefixes(preset),
+  )) {
     groups[scope][key] = schema;
   }
   for (const scope of scopes) {
@@ -127,10 +122,9 @@ export function compose(preset: Tree) {
   return Object.create(Object.getPrototypeOf(preset), {
     ...Object.getOwnPropertyDescriptors(preset),
     ...Object.getOwnPropertyDescriptors(groups),
-  }) as Tree;
-}
+  });
+};
 
-const owns = (obj: object, key: string) => Object.hasOwn(obj, key);
 export type ViteOptions = { envPrefix?: string | readonly string[] };
 
 function vitePrefixes({ envPrefix = "VITE_" }: ViteOptions) {
@@ -152,21 +146,22 @@ export function prepare(
     (typeof globalThis.window === "undefined" || meta.SSR === true);
   const rootPrefixes = mergeHost
     ? vitePrefixes(options)
-    : options.clientPrefix
-      ? [options.clientPrefix]
-      : undefined;
+    : clientPrefixes(options);
   const fields = compile(options, rootPrefixes);
   const { onInvalidAccess } = options;
+  const has = Object.hasOwn;
   const shape: Record<string, unknown> = Object.create(null);
   const input: Values = Object.create(null);
   function read(key: string) {
     const supplied = options.runtimeEnv;
-    if (supplied && owns(supplied, key)) return supplied[key];
-    if (supplied && !mergeHost) return undefined;
-    const fallback = owns(host, key) ? host[key] : undefined;
+    if (supplied) {
+      if (has(supplied, key)) return supplied[key];
+      if (!mergeHost) return undefined;
+    }
+    const fallback = has(host, key) ? host[key] : undefined;
     if (!mergeHost) return fallback;
     if (key === "NODE_ENV") return fallback ?? meta.MODE ?? meta.NODE_ENV;
-    return owns(meta, key) ? meta[key] : fallback;
+    return has(meta, key) ? meta[key] : fallback;
   }
   for (const [key, { scope, schema, prefixes }] of fields) {
     const matches = (prefix: string) => key.startsWith(prefix);
@@ -189,29 +184,25 @@ export function prepare(
 
   Object.freeze(shape);
   function expose(values: object, schema?: unknown) {
-    const entries = Object.keys(values).filter(
-      (key) => !reserved.has(key) && (isServer || owns(shape, key)),
+    const keys = Object.keys(values).filter(
+      (key) => !reserved.has(key) && (isServer || has(shape, key)),
     );
     const safe = Object.fromEntries(
-      entries.map((key) => [key, Reflect.get(values, key)]),
+      keys.map((key) => [key, Reflect.get(values, key)]),
     );
     if (schema !== undefined)
       Object.defineProperty(safe, "_schema", { value: schema });
-    return new Proxy(Object.freeze(safe), {
+    Object.freeze(safe);
+    if (isServer) return safe;
+    return new Proxy(safe, {
       get(target, key, receiver) {
-        if (
-          typeof key === "string" &&
-          !isServer &&
-          !owns(shape, key) &&
-          !owns(target, key)
-        ) {
-          if (reserved.has(key)) return undefined;
-          onInvalidAccess?.(key);
-          throw new EnvError(
-            `Attempted to access a server-side environment variable on the client: ${key}`,
-          );
-        }
-        return Reflect.get(target, key, receiver);
+        if (typeof key !== "string" || has(shape, key) || has(target, key))
+          return Reflect.get(target, key, receiver);
+        if (reserved.has(key)) return undefined;
+        onInvalidAccess?.(key);
+        throw new EnvError(
+          `Attempted to access a server-side environment variable on the client: ${key}`,
+        );
       },
     });
   }
