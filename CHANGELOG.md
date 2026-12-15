@@ -1,5 +1,11 @@
 # @voidmix/env
 
+## 0.1.1
+
+- Read inherited schemas directly from `preset.server`, `preset.client` and `preset.shared` with Zod or Standard Schema. Later declarations replace both the schema and its scope.
+- Match a custom Vite `envPrefix` in `createEnv` with a string or an array of prefixes. The default remains `VITE_`.
+- Traverse deep preset chains iteratively and reduce TypeScript instantiation depth for nested `extends`. Preserve override order, inherited prefixes and circular reference checks.
+
 ## 0.1.0
 
 First stable release from the standalone Voidmix repository.

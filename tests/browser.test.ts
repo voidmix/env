@@ -110,3 +110,43 @@ it("rejects server variables matching the root prefix inside a custom preset", (
     }),
   ).toThrow("VITE_");
 });
+
+it("uses Vite's default or the configured envPrefix without exposing server keys", () => {
+  const runtimeEnv = {
+    VITE_APP_URL: "site",
+    PUBLIC_ID: "id",
+    VITE_INTERNAL: "internal",
+  };
+  const envPrefix = ["VITE_APP_", "PUBLIC_"] as const;
+  const config = createEnv({
+    envPrefix,
+    runtimeEnv,
+    isServer: false,
+    client: { VITE_APP_URL: z.string(), PUBLIC_ID: z.string() },
+    server: { VITE_INTERNAL: z.string() },
+  });
+  expect(config).toEqual({ VITE_APP_URL: "site", PUBLIC_ID: "id" });
+  expect(() => config.VITE_INTERNAL).toThrow(EnvError);
+  expect(() =>
+    createEnv({
+      envPrefix: "VITE_APP_",
+      extends: [{ client: { VITE_OTHER: z.string() } }],
+    }),
+  ).toThrow("VITE_APP_");
+  expect(() =>
+    createEnv({
+      envPrefix,
+      extends: [{ clientPrefix: "OTHER_", server: { PUBLIC_ID: z.string() } }],
+    }),
+  ).toThrow("forbidden");
+  expect(() => createEnv({ envPrefix: ["VITE_", ""] })).toThrow("envPrefix");
+  expect(() =>
+    createEnv({
+      envPrefix,
+      server: {
+        // @ts-expect-error A key matching either public prefix cannot be a server key.
+        PUBLIC_TOKEN: z.string(),
+      },
+    }),
+  ).toThrow("forbidden");
+});

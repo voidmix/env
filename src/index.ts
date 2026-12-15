@@ -1,5 +1,6 @@
+import type { Composed } from "./resolve.js";
 import z from "zod";
-import { prepare, invalid } from "./core.js";
+import { prepare, invalid, compose } from "./core.js";
 import type {
   ClientFormat,
   DefineEnv,
@@ -18,8 +19,9 @@ export { z };
 export { env } from "./helpers.js";
 export type * from "./types.js";
 
-export function definePreset<const P extends Preset>(preset: P): P {
-  return preset;
+export type { ComposedPreset } from "./resolve.js";
+export function definePreset<const P extends Preset>(preset: P): Composed<P> {
+  return compose(preset) as Composed<P>;
 }
 
 function validate(options: EnvOptions, mergeHost: boolean) {
@@ -96,10 +98,11 @@ export type CreateEnvOptions<
   Client extends ClientFormat = ClientFormat,
   Extends extends ExtendsFormat = ExtendsFormat,
   Final extends Schema = Schema,
+  Prefix extends string = "VITE_",
 > = Omit<
-  EnvOptions<"VITE_", Shared, Server, Client, Extends, Final>,
+  EnvOptions<Prefix, Shared, Server, Client, Extends, Final>,
   "clientPrefix"
->;
+> & { envPrefix?: Prefix | readonly Prefix[] };
 
 export function createEnv<
   Server extends ServerFormat = {},
@@ -107,8 +110,9 @@ export function createEnv<
   Shared extends SharedFormat = {},
   const Extends extends ExtendsFormat = [],
   Final extends Schema = FinalSchema<Shared, Server, Client, Extends>,
+  const Prefix extends string = "VITE_",
 >(
-  options: CreateEnvOptions<Shared, Server, Client, Extends, Final>,
+  options: CreateEnvOptions<Shared, Server, Client, Extends, Final, Prefix>,
 ): DefineEnv<Final> {
   return validate(options as EnvOptions, true) as DefineEnv<Final>;
 }

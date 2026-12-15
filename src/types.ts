@@ -1,23 +1,10 @@
 import type z from "zod";
+import type { ResolveFields } from "./resolve.js";
 
-type Merge<Left, Right> = Omit<Left, keyof Right> & Right;
-type OwnShape<Value, Key extends string> =
-  Value extends Record<Key, infer Shape extends z.ZodRawShape> ? Shape : {};
-type PresetShape<Value> = Merge<
-  OwnShape<Value, "shared">,
-  Merge<OwnShape<Value, "server">, OwnShape<Value, "client">>
+export type ResolvePreset<Value> = Extract<
+  ResolveFields<[Value]>,
+  z.ZodRawShape
 >;
-export type ResolvePreset<Value> = Value extends {
-  extends: infer Parents extends ExtendsFormat;
-}
-  ? Merge<ResolvePresets<Parents>, PresetShape<Value>>
-  : PresetShape<Value>;
-type ResolvePresets<
-  Values extends ExtendsFormat,
-  Accumulator extends z.ZodRawShape = {},
-> = Values extends readonly [infer Head, ...infer Tail extends ExtendsFormat]
-  ? ResolvePresets<Tail, Merge<Accumulator, ResolvePreset<Head>>>
-  : Accumulator;
 
 export type PrefixFormat = string | undefined;
 export type SharedFormat = z.ZodRawShape;
@@ -40,12 +27,14 @@ export type Preset<
   client?: {
     [Key in keyof Client]: Key extends `${Prefix}${string}`
       ? Client[Key]
-      : `${Key extends string ? Key : never} is not prefixed with ${Prefix}.`;
+      : Key extends keyof ResolveFields<Extends, "client">
+        ? ResolveFields<Extends, "client">[Key]
+        : `${Key extends string ? Key : never} is not prefixed with ${Prefix}.`;
   };
   server?: {
     [Key in keyof Server]: string extends Prefix
       ? Server[Key]
-      : Prefix extends undefined | ""
+      : [Prefix] extends [undefined | ""]
         ? Server[Key]
         : Key extends `${Prefix}${string}`
           ? `${Key extends string ? Key : never} must not use the client prefix ${Prefix}.`
@@ -58,7 +47,12 @@ type FullSchemaShape<
   Server extends ServerFormat,
   Client extends ClientFormat,
   Extends extends ExtendsFormat,
-> = Merge<ResolvePresets<Extends>, Merge<Shared, Merge<Server, Client>>>;
+> = Extract<
+  ResolveFields<
+    [{ extends: Extends; shared: Shared; server: Server; client: Client }]
+  >,
+  z.ZodRawShape
+>;
 
 export type FinalSchema<
   Shared extends SharedFormat,

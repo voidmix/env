@@ -61,7 +61,25 @@ try {
       config.UNKNOWN;
       if(runtime!==runtimeEnv||debug!==false||port!==80||config.TIMEOUT!==30000||config.NAMES.length!==2)throw Error("Incorrect outputs");
     `;
-    writeFileSync(join(cwd, "index.ts"), test);
+    const scope = peer.startsWith("valibot") ? "client" : "server";
+    const field = scope === "client" ? "VITE_ID" : "PORT";
+    const chain = Array.from(
+      { length: 64 },
+      (_, i) => `const layer${i + 1} = definePreset({extends:[layer${i}]});`,
+    ).join("\n");
+    writeFileSync(
+      join(cwd, "index.ts"),
+      test +
+        `
+      const layer0 = base;
+      ${chain}
+      export const app = layer64;
+      if (!Object.keys(app.${scope}).includes("${field}")) throw Error("Missing inherited key");
+      const inherited: InferEnv<typeof app>["${field}"] = 1;
+      // @ts-expect-error Only declared keys are available.
+      app.${scope}.UNKNOWN;
+    `,
+    );
     run(
       tsc,
       "--strict",
@@ -69,6 +87,7 @@ try {
       "es2022",
       "--module",
       "nodenext",
+      "--declaration",
       "index.ts",
     );
     run("node", "index.js");

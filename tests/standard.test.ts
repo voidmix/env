@@ -30,6 +30,27 @@ it("mixes Standard Schema validators and infers outputs", () => {
   expect(() => cfg.TOKEN).toThrow(EnvError);
   expect(Object.keys(cfg)).toEqual(["COUNT", "VITE_ID"]);
 });
+it("lists effective keys without running nested async validators", () => {
+  const base = definePreset({
+    server: {
+      ID: v.pipeAsync(
+        v.string(),
+        v.transformAsync(async (s) => s.length),
+      ),
+    },
+    shared: { REGION: v.string() },
+  });
+  const app = definePreset({
+    extends: [definePreset({ extends: [base] })],
+    server: { REGION: v.number() },
+    client: { VITE_SITE: v.string() },
+  });
+  expect(Object.keys(app.server)).toEqual(["REGION", "ID"]);
+  expect(Object.keys(app.client)).toEqual(["VITE_SITE"]);
+  expectTypeOf<InferEnv<typeof app>["REGION"]>().toEqualTypeOf<number>();
+  expectTypeOf<InferEnv<typeof app>["ID"]>().toEqualTypeOf<number>();
+});
+
 it("supports async schemas and rejects async use in sync mode", async () => {
   const options = {
     shared: {

@@ -1,6 +1,16 @@
 import type { StandardSchemaV1 as Standard } from "@standard-schema/spec";
-import { EnvError, invalid, prepare, type Settings } from "./core.js";
+import {
+  EnvError,
+  invalid,
+  prepare,
+  compose,
+  type Settings,
+  type ViteOptions,
+} from "./core.js";
+import type { Composed, ResolveFields } from "./resolve.js";
+
 export { EnvError };
+
 type Shape = Readonly<Record<string, Standard>>;
 export interface Preset {
   id?: string;
@@ -14,23 +24,16 @@ type Options = Preset &
   Settings & {
     onError?: (issues: readonly Standard.Issue[]) => never;
   };
-type Merge<A, B> = Omit<A, keyof B> & B;
-type Own<T, K extends string> =
-  T extends Record<K, infer S extends Shape> ? S : {};
-type Parents<T, A = {}> = T extends readonly [infer H, ...infer Rest]
-  ? Parents<Rest, Merge<A, Fields<H>>>
-  : A;
-type Fields<T> = Merge<
-  T extends { extends: infer P } ? Parents<P> : {},
-  Merge<Own<T, "shared">, Merge<Own<T, "server">, Own<T, "client">>>
->;
+type Fields<T> = ResolveFields<[T]>;
 export type InferEnv<T> = {
   readonly [K in keyof Fields<T>]: Fields<T>[K] extends Standard
     ? Standard.InferOutput<Fields<T>[K]>
     : never;
 };
-export function definePreset<const P extends Preset>(preset: P): P {
-  return preset;
+
+export type { ComposedPreset } from "./resolve.js";
+export function definePreset<const P extends Preset>(preset: P): Composed<P> {
+  return compose(preset) as Composed<P>;
 }
 
 function validate(options: Options, merge: boolean, asyncMode: boolean) {
@@ -73,7 +76,7 @@ function validate(options: Options, merge: boolean, asyncMode: boolean) {
   }
   return finish();
 }
-type CreateOptions = Options & { clientPrefix?: never };
+type CreateOptions = Options & ViteOptions & { clientPrefix?: never };
 export function createEnv<const T extends CreateOptions>(
   options: T,
 ): InferEnv<T> {

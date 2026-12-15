@@ -51,6 +51,8 @@ The example supplies sample values for a server. In an application, load secrets
 | `createEnv` | Explicit `runtimeEnv`, Vite `import.meta.env`, `process.env`       | `VITE_`                 |
 | `defineEnv` | Explicit `runtimeEnv` alone when provided, otherwise `process.env` | Optional `clientPrefix` |
 
+`createEnv` follows Vite's default `VITE_` prefix. If you set `envPrefix` in Vite, pass the same string or array to `createEnv` (for example, `envPrefix: ["VITE_APP_", "PUBLIC_"]`). Vite does not expose its configuration to the runtime. Keep the prefix in a shared constant. An empty string is rejected.
+
 For `createEnv`, `NODE_ENV` uses the explicit value, then `process.env.NODE_ENV`, then Vite's `MODE`. Set it explicitly when using a custom mode such as staging with the runtime preset. An explicit `undefined` clears a host value. Blank strings become `undefined`. Other strings are left untouched. Only declared keys in the active scope are read.
 
 - **server** fields are omitted in the browser. Access throws `EnvError`. Server keys cannot use the root or active public prefix.
@@ -93,6 +95,35 @@ type Service = InferEnv<typeof service>; // Service["PORT"] is number
 ```
 
 The `runtime` preset declares shared `NODE_ENV` with a development default. The original `runtimeEnv` export from `@voidmix/env/runtime` is the same preset. The `vercel` preset declares optional server fields for the deployment flag, environment, target environment, hostnames, region, Git SHA and ref. Vercel hostnames do not require a URL scheme.
+
+### List keys before loading values
+
+A composed preset exposes the final schemas on `server`, `client` and `shared`. Each key appears in its winning scope, including optional keys. Reading the schemas does not load values or run validators and defaults.
+
+```ts
+import { defineEnv, definePreset, z } from "@voidmix/env";
+import { loadEnv } from "vite";
+
+const database = definePreset({ server: { DATABASE_URL: z.url() } });
+const backend = definePreset({
+  extends: [database],
+  server: { TOKEN: z.string() },
+});
+const api = definePreset({
+  extends: [backend],
+  server: { REGION: z.string().optional() },
+});
+
+const keys = Object.keys(api.server);
+// ["DATABASE_URL", "TOKEN", "REGION"]
+const loaded = loadEnv("development", process.cwd(), keys);
+// Vite matches prefixes. Keep only exact names from the preset.
+const runtimeEnv = Object.fromEntries(keys.map((key) => [key, loaded[key]]));
+const envs = () => defineEnv({ ...api, runtimeEnv });
+const config = envs();
+```
+
+Vite exposes `VITE_` variables to browser code by default. The third argument to `loadEnv` selects prefixes for the configuration process only. Keep this example in server-side configuration. A server schema cannot hide a value that Vite already exposed to the browser.
 
 ## Helpers
 
