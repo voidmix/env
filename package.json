@@ -1,6 +1,6 @@
 {
   "name": "@voidmix/env",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Type-safe, composable environment variables with Zod, Standard Schema and browser access guards.",
   "license": "Apache-2.0",
   "author": "Zack (https://github.com/loyep)",
